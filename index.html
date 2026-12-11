@@ -162,7 +162,24 @@
   </head>
   <body>
     <main class="wrap">
-      <div style="display:flex;align-items:flex-end;justify-content:space-between;gap:0.75rem;padding:1.25rem 0 0.75rem;">
+      <header style="display:flex;flex-direction:column;align-items:center;text-align:center;padding:1.25rem 0 0.25rem;" aria-label="WW 標誌與預報更新日期">
+        <svg viewBox="0 0 96 64" width="84" height="56" role="img" aria-label="WW 浪標誌：兩個 W 像兩道浪重疊" style="display:block;">
+          <defs>
+            <linearGradient id="ww-tile" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#0e9b85" />
+              <stop offset="55%" stop-color="#0b7a6a" />
+              <stop offset="100%" stop-color="#062035" />
+            </linearGradient>
+          </defs>
+          <rect x="2" y="2" width="92" height="60" rx="16" fill="url(#ww-tile)" />
+          <path d="M50 14 L57 42 L63.5 24 L70 42 L77 14" fill="none" stroke="#7fe7d2" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" opacity="0.95" />
+          <path d="M15 14 L22 42 L28.5 24 L35 42 L42 14" fill="none" stroke="#ffffff" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" />
+          <path d="M14 52 Q24 47 34 52 T54 52 T74 52 T88 52" fill="none" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round" opacity="0.75" transform="translate(-3 0)" />
+        </svg>
+        <p id="updateStamp" style="margin:0.5rem 0 0;font-size:0.75rem;font-weight:500;color:var(--dim);">預報更新日期：載入中…</p>
+        <p id="cwaIssueLine" style="display:none;margin:0.125rem 0 0;font-size:0.6875rem;color:var(--dim);"></p>
+      </header>
+      <div style="display:flex;align-items:flex-end;justify-content:space-between;gap:0.75rem;padding:0.75rem 0 0.75rem;">
         <div>
           <p id="todayLine" class="dim" style="margin:0;font-size:0.875rem;">台灣浪況總覽</p>
           <h1 id="pageTitle" style="margin:0.125rem 0 0;font-size:1.5rem;font-weight:700;letter-spacing:-0.01em;">今天哪裡有浪？</h1>
@@ -236,7 +253,11 @@
     "use strict";
     /* =====================================================================
        看浪APP 靜態版 — 與看浪APP主版同步：43 個浪點（SwellEye 全部浪點，
-       烏石港南堤除外）、每日浪況優先版面、左右分欄、SwellEye 浪點資訊與
+       烏石港南堤除外）、每日浪況優先版面、左右分欄、頁首 WW 浪型 logo 與
+       預報更新日期／氣象署模式發布時間、數據分析圖表版（各地區水溫共用
+       刻度長條圖：每區範圍條＋平均點；各地區數據小卡：評分／湧浪／風速
+       長條與離岸／向岸風堆疊條；無逐區文字列表、無水溫文字描述、
+       無防寒衣／穿著推薦）、SwellEye 浪點資訊與
        評斷、「地形與起浪條件」分頁、依 SwellEye／中央氣象署官方測站校準
        的潮汐、時間拉桿互動面板。全部邏輯在瀏覽器端執行；浪高／浪向／週期
        以中央氣象署海浪模式 M-B0078-001 為主（每浪點對應最近點位、標示
@@ -406,15 +427,6 @@ var SPOTS = [
       if (swellH < 0.3) score = Math.min(score, 1.4);
       if (swellH > 2.5) score -= 0.8;
       return Math.round(Math.max(0, Math.min(5, score * 1.1)) * 10) / 10;
-    }
-    function wetsuitHint(sst) {
-      if (sst == null) return null;
-      if (sst >= 26) return "海水偏暖，防磨衣或泳裝即可，注意防曬";
-      if (sst >= 24) return "防磨衣或 1mm 上衣即可";
-      if (sst >= 22) return "建議 2mm 春天裝（short john / spring suit）";
-      if (sst >= 20) return "建議 3/2mm 全身防寒衣";
-      if (sst >= 17) return "建議 4/3mm 全身防寒衣，可加頭套";
-      return "水溫偏低，建議 5/4mm 防寒衣加靴";
     }
     function verdictLabel(rating) {
       if (rating >= 4) return "極佳，值得專程去追";
@@ -1440,6 +1452,7 @@ var TIDE_MODELS = {
 
       // 選定日全台分析（由當天真實彙總產生）
       var dayAnalysis = [];
+      var regionStats = [];
       var dayEntries = summaries.filter(function (s) { return s.day != null; });
       if (dayEntries.length) {
         var isToday = selectedDate === now.date;
@@ -1477,11 +1490,32 @@ var TIDE_MODELS = {
             (regionAvgs.length > 1 ? "，" + regionAvgs[regionAvgs.length - 1].label + " " + regionAvgs[regionAvgs.length - 1].avg.toFixed(1) + " 最弱" : "") +
             "；全台有 " + dayEntries.filter(function (s) { return s.day.rating >= 3; }).length + " 個浪點白天平均評分在 3 分以上。");
         }
-        var temps = dayEntries.map(function (s) { return s.day.avgWaterTemp; }).filter(function (n) { return n != null; });
-        if (temps.length) {
-          var lo = Math.min.apply(null, temps), hi = Math.max.apply(null, temps);
-          dayAnalysis.push("水溫介於 " + lo.toFixed(0) + "–" + hi.toFixed(0) + " °C" + (hi - lo >= 2 ? "，南北溫差明顯，南台灣明顯較暖" : "") + "；" + (wetsuitHint(Math.round((lo + hi) / 2 * 10) / 10) || "") + "。");
-        }
+        // 各地區彙總（選定日）：評分、湧浪、週期、風速、離岸／向岸風個數與分區水溫（含該區最冷／最暖浪點）
+        regionStats = REGION_GROUPS.map(function (g) {
+          var list = dayEntries.filter(function (s) { return s.spot.region === g.key; });
+          if (!list.length) return null;
+          var temps = list.map(function (s) { return { name: s.spot.name, temp: s.day.avgWaterTemp }; }).filter(function (x) { return x.temp != null; });
+          var sortedTemps = temps.slice().sort(function (a, b) { return a.temp - b.temp; });
+          var coldest = sortedTemps.length ? sortedTemps[0] : null;
+          var warmest = sortedTemps.length ? sortedTemps[sortedTemps.length - 1] : null;
+          return {
+            region: g.key, regionLabel: g.label, spotCount: list.length,
+            avgRating: Math.round(list.reduce(function (a, s) { return a + s.day.rating; }, 0) / list.length * 10) / 10,
+            avgSwell: avg(list.map(function (s) { return s.day.avgSwell; })),
+            avgPeriod: avg(list.map(function (s) { return s.day.avgPeriod; })),
+            avgWindSpeed: avg(list.map(function (s) { return s.day.avgWindSpeed; })),
+            offshoreCount: list.filter(function (s) { return s.day.windRelation === "offshore"; }).length,
+            onshoreCount: list.filter(function (s) { return s.day.windRelation === "onshore"; }).length,
+            goodSpots: list.filter(function (s) { return s.day.rating >= 3; }).length,
+            avgWaterTemp: avg(list.map(function (s) { return s.day.avgWaterTemp; })),
+            minWaterTemp: temps.length ? Math.min.apply(null, temps.map(function (t) { return t.temp; })) : null,
+            maxWaterTemp: temps.length ? Math.max.apply(null, temps.map(function (t) { return t.temp; })) : null,
+            coldestSpotName: coldest ? coldest.name : null, coldestWaterTemp: coldest ? coldest.temp : null,
+            warmestSpotName: warmest ? warmest.name : null, warmestWaterTemp: warmest ? warmest.temp : null
+          };
+        }).filter(Boolean);
+        // 各地區數據只用圖表呈現（水溫共用刻度長條圖＋各地區數據小卡），
+        // 不再產生逐區文字列表，也不再用文字描述水溫。
       }
 
       // 週末展望：即將到來的週六／週日裡最佳時段平均評分最高的浪點
@@ -1509,6 +1543,7 @@ var TIDE_MODELS = {
         dayTopPick: dayTopPick,
         dailyOverview: dailyOverview,
         dayAnalysis: dayAnalysis,
+        regionStats: regionStats,
         weekendPick: weekendPick
       };
       return state.boardCache;
@@ -1828,6 +1863,64 @@ var TIDE_MODELS = {
         '<span class="dim" style="display:block;margin-top:0.25rem;font-size:0.8125rem;line-height:1.6;">' + esc(pick.reason) + "</span>" +
         '<span style="display:inline-flex;align-items:center;gap:2px;margin-top:0.5rem;font-size:0.875rem;font-weight:600;color:var(--accent);">查看詳細 ' + icon("chevron", 14) + "</span></button>";
     }
+    // 各地區水溫（圖表版：六區共用同一刻度，每區一條範圍條＋平均點；不用文字描述）
+    function regionWaterTempsHtml(regionStats) {
+      var withTemp = (regionStats || []).filter(function (r) { return r.avgWaterTemp != null && r.minWaterTemp != null && r.maxWaterTemp != null; });
+      if (!withTemp.length) return "";
+      var allTemps = [];
+      withTemp.forEach(function (r) { allTemps.push(r.minWaterTemp); allTemps.push(r.maxWaterTemp); });
+      var lo = Math.floor(Math.min.apply(null, allTemps) - 0.5);
+      var hi = Math.ceil(Math.max.apply(null, allTemps) + 0.5);
+      if (hi - lo < 2) { hi = lo + 2; }
+      var span = hi - lo;
+      function pos(v) { return Math.max(0, Math.min(100, (v - lo) / span * 100)); }
+      var rows = withTemp.map(function (r) {
+        var avgPct = pos(r.avgWaterTemp);
+        var barColor = avgPct < 34 ? "#3b82c4" : avgPct < 67 ? "var(--teal)" : "var(--amber)";
+        var left = pos(r.minWaterTemp);
+        var width = Math.max(pos(r.maxWaterTemp) - left, 2);
+        return '<div role="img" aria-label="' + esc(r.regionLabel) + "水溫平均 " + fmt(r.avgWaterTemp) + " °C，範圍 " + fmt(r.minWaterTemp) + " 到 " + fmt(r.maxWaterTemp) + ' °C">' +
+          '<p style="margin:0;display:flex;align-items:baseline;justify-content:space-between;gap:0.5rem;font-size:0.8125rem;"><span style="font-weight:700;">' + esc(r.regionLabel) + '</span>' +
+          '<span class="font-data" style="white-space:nowrap;"><span style="font-weight:700;color:' + barColor + ';">' + fmt(r.avgWaterTemp) + ' °C</span><span class="dim" style="font-size:0.6875rem;">　' + fmt(r.minWaterTemp) + "–" + fmt(r.maxWaterTemp) + " °C</span></span></p>" +
+          '<div aria-hidden="true" style="position:relative;height:0.875rem;margin-top:0.25rem;border-radius:9999px;background:var(--surface-2);">' +
+          '<span style="position:absolute;top:50%;transform:translateY(-50%);height:0.5rem;left:' + left.toFixed(1) + "%;width:" + width.toFixed(1) + "%;border-radius:9999px;background:" + barColor + ';opacity:0.75;"></span>' +
+          '<span style="position:absolute;top:50%;left:' + avgPct.toFixed(1) + '%;transform:translate(-50%,-50%);width:0.875rem;height:0.875rem;border-radius:9999px;background:var(--surface);border:3px solid ' + barColor + ';box-sizing:border-box;"></span></div></div>';
+      }).join("");
+      return '<div style="margin-top:1rem;" aria-label="各地區水溫圖表"><h3 style="margin:0;display:flex;align-items:center;gap:0.375rem;font-size:0.875rem;font-weight:700;">' + icon("thermometer", 14) + ' 各地區水溫<span class="dim" style="font-size:0.75rem;font-weight:400;">共用刻度・範圍條＋平均點</span></h3>' +
+        '<div style="margin-top:0.625rem;display:flex;flex-direction:column;gap:0.625rem;">' + rows + "</div>" +
+        '<p class="dim font-data" style="margin:0.375rem 0 0;display:flex;justify-content:space-between;font-size:0.6875rem;"><span>' + lo + ' °C</span><span>' + hi + ' °C</span></p></div>';
+    }
+    // 各地區數據（圖表版：每區一張小卡，評分／湧浪／風速長條＋離岸・向岸風堆疊條），依評分排序
+    function regionDataCardsHtml(regionStats) {
+      if (!regionStats || !regionStats.length) return "";
+      var sorted = regionStats.slice().sort(function (a, b) { return b.avgRating - a.avgRating; });
+      var maxSwell = Math.max.apply(null, [0.5].concat(sorted.map(function (r) { return r.avgSwell || 0; })));
+      var maxWind = Math.max.apply(null, [10].concat(sorted.map(function (r) { return r.avgWindSpeed || 0; })));
+      function barRow(label, valueText, pct, color) {
+        return '<div style="display:flex;align-items:center;gap:0.5rem;font-size:0.75rem;"><span class="dim" style="width:2rem;flex-shrink:0;">' + label + '</span>' +
+          '<span aria-hidden="true" style="height:0.5rem;flex:1;overflow:hidden;border-radius:9999px;background:var(--surface);"><span style="display:block;height:100%;border-radius:9999px;width:' + Math.max(0, Math.min(100, pct)).toFixed(1) + "%;background:" + color + ';"></span></span>' +
+          '<span class="font-data" style="width:3.75rem;flex-shrink:0;text-align:right;font-weight:700;white-space:nowrap;">' + valueText + "</span></div>";
+      }
+      var cards = sorted.map(function (r) {
+        var total = Math.max(r.spotCount || 0, 1);
+        var offPct = r.offshoreCount / total * 100;
+        var onPct = r.onshoreCount / total * 100;
+        var otherPct = Math.max(0, 100 - offPct - onPct);
+        return '<div style="background:var(--surface-2);border-radius:0.75rem;padding:0.75rem;" role="img" aria-label="' + esc(r.regionLabel) + "平均評分 " + r.avgRating.toFixed(1) + "，湧浪 " + fmt(r.avgSwell) + " 公尺，風速 " + (r.avgWindSpeed != null ? Math.round(r.avgWindSpeed) : "—") + " 公里每小時，離岸風 " + r.offshoreCount + " 個、向岸風 " + r.onshoreCount + ' 個">' +
+          '<p style="margin:0;display:flex;align-items:baseline;justify-content:space-between;gap:0.5rem;"><span style="font-size:0.875rem;font-weight:700;">' + esc(r.regionLabel) + '</span><span class="dim" style="font-size:0.6875rem;">' + r.spotCount + ' 個浪點</span></p>' +
+          '<div style="margin-top:0.5rem;display:flex;flex-direction:column;gap:0.375rem;" aria-hidden="true">' +
+          barRow("評分", r.avgRating.toFixed(1) + " / 5", r.avgRating / 5 * 100, ratingColor(r.avgRating)) +
+          barRow("湧浪", fmt(r.avgSwell) + " m", (r.avgSwell || 0) / maxSwell * 100, "var(--bar)") +
+          barRow("風速", (r.avgWindSpeed != null ? Math.round(r.avgWindSpeed) : "—") + " km/h", (r.avgWindSpeed || 0) / maxWind * 100, "var(--amber)") +
+          '<div><div style="display:flex;align-items:center;gap:0.5rem;font-size:0.75rem;"><span class="dim" style="width:2rem;flex-shrink:0;">風向</span>' +
+          '<span style="display:flex;height:0.5rem;flex:1;overflow:hidden;border-radius:9999px;background:var(--surface);"><span style="display:block;height:100%;width:' + offPct.toFixed(1) + '%;background:var(--teal);"></span><span style="display:block;height:100%;width:' + onPct.toFixed(1) + '%;background:var(--coral);"></span><span style="display:block;height:100%;width:' + otherPct.toFixed(1) + '%;background:var(--border);"></span></span>' +
+          '<span class="font-data" style="width:3.75rem;flex-shrink:0;text-align:right;font-weight:700;white-space:nowrap;">' + r.offshoreCount + " / " + r.onshoreCount + '</span></div>' +
+          '<p class="dim" style="margin:0.25rem 0 0 2.5rem;font-size:0.6875rem;"><span style="color:var(--teal);font-weight:700;">■</span> 離岸風　<span style="color:var(--coral);font-weight:700;">■</span> 向岸風　<span style="color:var(--border);font-weight:700;">■</span> 其他</p></div>' +
+          "</div></div>";
+      }).join("");
+      return '<div style="margin-top:1rem;" aria-label="各地區數據圖表"><h3 style="margin:0;font-size:0.875rem;font-weight:700;">各地區數據</h3>' +
+        '<div class="spot-grid" style="margin-top:0.5rem;">' + cards + "</div></div>";
+    }
     function renderDayAnalysis(board) {
       var box = document.getElementById("dayAnalysisBox");
       var withDay = board.summaries.filter(function (s) { return s.day != null; });
@@ -1837,13 +1930,13 @@ var TIDE_MODELS = {
         var vals = withDay.map(pick).filter(function (n) { return n != null; });
         return vals.length ? vals.reduce(function (a, b) { return a + b; }, 0) / vals.length : null;
       }
-      var temps = withDay.map(function (s) { return s.day.avgWaterTemp; }).filter(function (n) { return n != null; });
+      var maxWaves = withDay.map(function (s) { return s.day.maxWave; }).filter(function (n) { return n != null; });
       var offshore = withDay.filter(function (s) { return s.day.windRelation === "offshore"; }).length;
       var tiles = [
         { ic: "waves", label: "平均湧浪", value: fmt(avgOf(function (s) { return s.day.avgSwell; })) + " m" },
         { ic: "gauge", label: "平均週期", value: fmt(avgOf(function (s) { return s.day.avgPeriod; }), 0) + " 秒" },
         { ic: "wind", label: "平均風速", value: fmt(avgOf(function (s) { return s.day.avgWindSpeed; }), 0) + " km/h" },
-        { ic: "thermometer", label: "水溫範圍", value: temps.length ? fmt(Math.min.apply(null, temps), 0) + "–" + fmt(Math.max.apply(null, temps), 0) + " °C" : "—" },
+        { ic: "waves", label: "當日最大浪高", value: maxWaves.length ? fmt(Math.max.apply(null, maxWaves)) + " m" : "—" },
         { ic: "star", label: "3 分以上浪點", value: withDay.filter(function (s) { return s.day.rating >= 3; }).length + " / " + withDay.length },
         { ic: "wind", label: "離岸風浪點", value: offshore + " 個" }
       ];
@@ -1851,6 +1944,8 @@ var TIDE_MODELS = {
         '<div class="tiles3" style="margin-top:0.75rem;">' + tiles.map(function (t) {
           return '<div style="background:var(--surface-2);border-radius:0.75rem;padding:0.625rem;"><p class="dim" style="margin:0;display:flex;align-items:center;gap:0.25rem;font-size:0.75rem;">' + icon(t.ic, 13) + " " + t.label + '</p><p class="font-data" style="margin:0.125rem 0 0;font-size:1rem;font-weight:700;line-height:1.25;">' + t.value + "</p></div>";
         }).join("") + "</div>" +
+        regionWaterTempsHtml(board.regionStats) +
+        regionDataCardsHtml(board.regionStats) +
         '<div style="margin-top:0.75rem;display:flex;flex-direction:column;gap:0.5rem;">' + board.dayAnalysis.map(function (line) {
           return '<p style="margin:0;font-size:0.875rem;line-height:1.7;">' + esc(line) + "</p>";
         }).join("") + "</div>";
@@ -1963,6 +2058,7 @@ var TIDE_MODELS = {
     }
     // 頁首來源橫幅：氣象署正常時說明主來源與發布時間；抓不到時顯示 Open-Meteo 備援提示
     function renderSourceBanner() {
+      renderUpdateStamp();
       var el = document.getElementById("sourceBanner");
       if (!el) return;
       el.style.display = "";
@@ -2032,7 +2128,7 @@ var TIDE_MODELS = {
       var dates = board.dates;
       var useDate = (date && dates.indexOf(date) >= 0) ? date : board.selectedDate;
       if (!entry) {
-        return { spot: spot, entry: null, date: useDate, dates: dates, hours: [], current: null, bestWindow: null, tideDay: tideForDate(spot, useDate), tideNow: tideStateNow(spot), outlook: [], analysis: [], wetsuit: null, fetchedAt: null };
+        return { spot: spot, entry: null, date: useDate, dates: dates, hours: [], current: null, bestWindow: null, tideDay: tideForDate(spot, useDate), tideNow: tideStateNow(spot), outlook: [], analysis: [], fetchedAt: null };
       }
       var payload = entry.payload;
       var now = taipeiNowParts();
@@ -2067,7 +2163,6 @@ var TIDE_MODELS = {
         tideNow: tideNow,
         outlook: buildOutlook(payload, spot, dates),
         analysis: analysis,
-        wetsuit: wetsuitHint(current ? current.waterTemp : null),
         fetchedAt: entry.fetchedAt
       };
     }
@@ -2303,7 +2398,6 @@ var TIDE_MODELS = {
         "</div></div>" +
         '<div style="margin-top:1rem;display:flex;flex-direction:column;gap:0.5rem;">' +
         ctx.analysis.map(function (line) { return '<p style="margin:0;font-size:0.875rem;line-height:1.7;">' + esc(line) + "</p>"; }).join("") +
-        (ctx.wetsuit ? '<p class="dim" style="margin:0;display:flex;align-items:flex-start;gap:0.375rem;font-size:0.875rem;">' + icon("shirt", 14) + " 防寒衣：" + esc(ctx.wetsuit) + "</p>" : "") +
         '<p class="dim" style="margin:0;display:flex;align-items:center;gap:0.375rem;font-size:0.875rem;flex-wrap:wrap;">' + icon("compass", 14) + " 海灘朝向" + dirLabel(spot.facing) + "（" + spot.facing + "°）・" +
         '<a href="https://www.google.com/maps/search/?api=1&query=' + spot.lat + "," + spot.lng + '" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;gap:2px;padding:0.25rem 0;">' + icon("pin", 13) + " 在地圖上打開</a></p></div>" +
         swellEyeInfoHtml(spot) +
@@ -2409,6 +2503,38 @@ var TIDE_MODELS = {
     function setStatus(text) { document.getElementById("statusLine").textContent = text; }
     function fmtDateTime(d) {
       return d.toLocaleString("zh-TW", { timeZone: "Asia/Taipei", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+    }
+    // WW logo 正下方的預報更新日期：最近一次成功抓取時間（離線快照時為快照時間），
+    // 退而求其次用氣象署抓取時間或任一浪點的抓取時間；其下再顯示氣象署模式發布時間。
+    function formatUpdateStamp(d) {
+      if (!d) return null;
+      var date = (d instanceof Date) ? d : new Date(d);
+      if (isNaN(date.getTime())) return null;
+      var datePart = new Intl.DateTimeFormat("zh-TW", { timeZone: "Asia/Taipei", year: "numeric", month: "2-digit", day: "2-digit", weekday: "short" }).format(date);
+      var timePart = new Intl.DateTimeFormat("zh-TW", { timeZone: "Asia/Taipei", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(date);
+      return datePart + " " + timePart;
+    }
+    function renderUpdateStamp() {
+      var el = document.getElementById("updateStamp");
+      if (!el) return;
+      var latest = null;
+      SPOTS.forEach(function (s) {
+        var e = state.payloads[s.id];
+        if (e && e.fetchedAt && (!latest || e.fetchedAt > latest)) latest = e.fetchedAt;
+      });
+      var label = formatUpdateStamp(state.fetchedAt || state.staleAt || state.cwaFetchedAt || latest);
+      el.innerHTML = label
+        ? '預報更新日期：<span class="font-data" style="font-weight:700;color:var(--text);">' + esc(label) + "</span>"
+        : "預報更新日期：尚無資料";
+      var issueEl = document.getElementById("cwaIssueLine");
+      if (issueEl) {
+        if (state.cwa && state.cwa.issueTime) {
+          issueEl.style.display = "";
+          issueEl.textContent = "氣象署模式發布：" + new Date(state.cwa.issueTime).toLocaleString("zh-TW", { timeZone: "Asia/Taipei", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+        } else {
+          issueEl.style.display = "none";
+        }
+      }
     }
     function showDiag(title, lines) {
       document.getElementById("diagTitle").textContent = title;
