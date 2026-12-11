@@ -69,10 +69,12 @@
       .sel-label { display: block; font-size: 0.75rem; font-weight: 700; color: var(--dim); margin: 0 0 0.25rem; }
       /* 收藏區塊只在手機版「收藏」分段顯示 */
       #favBox { display: none; }
-      /* 地圖 */
-      .map-zoom-btn { border-radius: 9999px; padding: 0.25rem 0.75rem; font-size: 0.8125rem; font-weight: 600; background: var(--surface-2); min-height: 2rem; }
-      .map-zoom-btn.on { background: var(--accent); color: var(--on-accent); }
-      .map-pin { cursor: pointer; }
+      /* 今日各區最佳浪點小卡 */
+      .region-best-grid { display: grid; gap: 0.625rem; margin-top: 0.75rem; }
+      @media (min-width: 640px) { .region-best-grid { grid-template-columns: repeat(2, 1fr); } }
+      @media (min-width: 1280px) { .region-best-grid { grid-template-columns: repeat(3, 1fr); } }
+      .region-best-card { display: block; width: 100%; text-align: left; background: var(--surface-2); border-radius: 0.75rem; padding: 0.75rem; }
+      button.region-best-card:hover { outline: 2px solid var(--accent); outline-offset: -2px; }
       /* 手機底部導覽列（桌機隱藏） */
       #mobileNav {
         display: none;
@@ -309,7 +311,7 @@
 
             <section id="dayAnalysisBox" class="card sec-today" style="padding:1rem;margin-bottom:1rem;"></section>
 
-            <section id="mapBox" class="card sec-spots" style="padding:1rem;margin-bottom:1rem;" aria-label="浪點地圖"></section>
+            <section id="regionBestBox" class="card sec-today" style="padding:1rem;margin-bottom:1rem;" aria-label="今日各區最佳浪點"></section>
 
             <section id="favBox" class="card sec-fav" style="padding:1rem;margin-bottom:1rem;" aria-label="我的收藏">
               <h2 style="margin:0 0 0.75rem;font-size:1rem;font-weight:700;">我的收藏</h2>
@@ -322,7 +324,7 @@
             <footer>
               資料來源：浪高、浪向、週期前 3 天以中央氣象署海浪模式（M-B0078-001，WAVEWATCH III 台灣周邊嵌套）為主，不足的小時以內插補齊並標示；第 4–7 天與對照數字來自 Open-Meteo Marine API。風、氣溫、降雨來自 Open-Meteo Weather API，水溫來自 Open-Meteo Marine。浮標數字為中央氣象署 O-B0075-001 外海浮標實測，非浪點現場量測。開啟頁面時即時抓取，也可按上方「更新」重新整理，頁面開啟時每 5 分鐘自動更新一次。
               浪點資訊（面向、最佳浪向／風向／潮汐、浪型、海床、左右跑、程度）整理自 SwellEye 各浪點頁面；「地形與起浪條件」為網路前人分享與地形評估彙整，門檻為約／參考門檻、非實測；潮汐依 SwellEye 與中央氣象署官方測站潮汐表校準（調和模型推算），僅供安排行程參考，正式潮汐請查<a href="https://www.cwa.gov.tw/V8/C/M/Fishery/home.html" target="_blank" rel="noopener">中央氣象署潮汐預報</a>。下水前請留意現場海況與警示旗。
-              本頁為靜態分享版，收藏只保留在這次開啟期間。地圖為頁面內嵌的台灣海岸線簡圖（不載入任何外部圖磚），浪點位置依座標標示，顏色為選定日期的評分。
+              本頁為靜態分享版，收藏只保留在這次開啟期間。
             </footer>
           </div>
         </div>
@@ -365,9 +367,10 @@
        扇形外側避開方位字、數字說明移到羅盤下方逐行圖例（湧浪／最佳浪向／
        風／最佳風向）；手機與桌機同一結構。手機版（<1024px）改底部導覽列（今日浪況／浪點／
        收藏）切換分段卡片、日期橫向卡、詳情時間操作列固定在導覽列上方；
-       桌機維持左側固定控制欄，兩版共用同一份狀態。地圖為頁面內嵌的
-       台灣 SVG 簡圖（海岸線與 43 個浪點座標直接畫在頁面裡，不載入任何
-       外部圖磚），圖釘以評分著色、可點開詳情，縮放以按鈕切換分區。
+       桌機維持左側固定控制欄，兩版共用同一份狀態。原地圖位置改為
+       「各區最佳浪點」一覽：六個地區各一張小卡，顯示該區當日評分最高
+       浪點的名稱、評分、湧浪高度與週期、最佳時段，點卡片開該浪點詳情
+       （有禁止下水等警示的浪點不列入最佳挑選）。
        全部邏輯在瀏覽器端執行；浪高／浪向／週期
        以中央氣象署海浪模式 M-B0078-001 為主（每浪點對應最近點位、標示
        距離，10 km 內採用、不足小時內插標示），Open-Meteo 為對照與
@@ -1475,7 +1478,6 @@ var TIDE_MODELS = {
       region: "all",
       query: "",
       mobileSection: "today", // 手機版底部導覽目前分段（today／spots／fav）；桌機不用，與其他狀態共用不因寬度切換遺失
-      mapRegion: "all",       // 內嵌地圖縮放分區（all／north／east／south／west）
       favorites: {},       // 只保留在這次開啟期間（靜態版不跨裝置同步）
       selectedId: null,
       boardDate: null,     // 看板選定日期（null＝今天）
@@ -2150,79 +2152,48 @@ var TIDE_MODELS = {
       }
       el.innerHTML = '<div class="spot-grid">' + favs.map(function (s) { return spotRowHtml(s, board); }).join("") + "</div>";
     }
-    // --- 內嵌台灣 SVG 簡圖地圖：海岸線與 43 個浪點座標直接畫在頁面裡，不載入任何外部圖磚 ---
-    // 投影：經緯度線性映射到 340×400 畫布；圖釘以選定日評分著色，點圖釘開詳情；
-    // 縮放以按鈕切換分區 viewBox（全部／北部／東部／南部／西部・澎湖）。
-    var MAP_PROJ = { lngMin: 118.9, lngMax: 122.35, latMin: 21.7, latMax: 25.55, W: 340, H: 400 };
-    function mapXY(lat, lng) {
-      return {
-        x: Math.round((lng - MAP_PROJ.lngMin) / (MAP_PROJ.lngMax - MAP_PROJ.lngMin) * MAP_PROJ.W * 10) / 10,
-        y: Math.round((MAP_PROJ.latMax - lat) / (MAP_PROJ.latMax - MAP_PROJ.latMin) * MAP_PROJ.H * 10) / 10
-      };
+    // --- 各區最佳浪點一覽（原地圖位置）：六個地區各一張小卡，取該區選定日評分最高的浪點，
+    //     顯示名稱、評分、湧浪高度與週期、最佳時段；點卡片開該浪點詳情。
+    //     有禁止下水等警示的浪點（如沙崙）不列入最佳挑選；該區全部浪點都有警示時才退回一般挑選。 ---
+    function regionBestSummary(board, regionKey) {
+      var fallback = null;
+      for (var i = 0; i < board.summaries.length; i++) {
+        var s = board.summaries[i];
+        if (s.spot.region !== regionKey || !s.day) continue;
+        if (!fallback) fallback = s;
+        if (!terrainFor(s.spot.id).warning) return s;
+      }
+      return fallback;
     }
-    // 台灣本島海岸線簡圖（[lng, lat]，由北海岸順時針）
-    var TAIWAN_OUTLINE = [
-      [121.16, 25.24], [121.34, 25.30], [121.54, 25.30], [121.66, 25.27], [121.79, 25.24],
-      [121.91, 25.18], [122.01, 25.03], [121.97, 24.87], [121.91, 24.67], [121.88, 24.46],
-      [121.85, 24.22], [121.80, 24.00], [121.64, 23.99], [121.56, 23.72], [121.49, 23.42],
-      [121.43, 23.13], [121.38, 22.86], [121.31, 22.63], [121.17, 22.36], [121.06, 22.11],
-      [120.93, 21.99], [120.86, 21.90], [120.79, 21.94], [120.72, 22.08], [120.69, 22.28],
-      [120.56, 22.42], [120.43, 22.47], [120.31, 22.60], [120.26, 22.80], [120.17, 23.02],
-      [120.12, 23.28], [120.09, 23.55], [120.12, 23.85], [120.19, 24.08], [120.42, 24.28],
-      [120.60, 24.48], [120.72, 24.62], [120.83, 24.82], [120.92, 25.02], [121.02, 25.13]
-    ];
-    // 澎湖本島簡圖
-    var PENGHU_OUTLINE = [
-      [119.52, 23.62], [119.64, 23.64], [119.71, 23.56], [119.68, 23.44], [119.58, 23.38], [119.51, 23.48]
-    ];
-    var MAP_ZOOMS = [
-      { key: "all", label: "全部" },
-      { key: "north", label: "北部" },
-      { key: "east", label: "東部" },
-      { key: "south", label: "南部" },
-      { key: "west", label: "西部・澎湖" }
-    ];
-    function mapViewBox(regionKey) {
-      if (regionKey === "all") return "0 0 " + MAP_PROJ.W + " " + MAP_PROJ.H;
-      var keys = regionKey === "north" ? ["north", "northeast"] : regionKey === "west" ? ["west", "penghu"] : [regionKey];
-      var xs = [], ys = [];
-      SPOTS.forEach(function (sp) {
-        if (keys.indexOf(sp.region) < 0) return;
-        var p = mapXY(sp.lat, sp.lng);
-        xs.push(p.x); ys.push(p.y);
-      });
-      if (!xs.length) return "0 0 " + MAP_PROJ.W + " " + MAP_PROJ.H;
-      var pad = 30;
-      var x0 = Math.max(0, Math.min.apply(null, xs) - pad), x1 = Math.min(MAP_PROJ.W, Math.max.apply(null, xs) + pad);
-      var y0 = Math.max(0, Math.min.apply(null, ys) - pad), y1 = Math.min(MAP_PROJ.H, Math.max.apply(null, ys) + pad);
-      return x0.toFixed(0) + " " + y0.toFixed(0) + " " + (x1 - x0).toFixed(0) + " " + (y1 - y0).toFixed(0);
-    }
-    function outlinePath(coords) {
-      return "M" + coords.map(function (c) { var p = mapXY(c[1], c[0]); return p.x + " " + p.y; }).join(" L") + " Z";
-    }
-    function renderMap(board) {
-      var box = document.getElementById("mapBox");
+    function renderRegionBest(board) {
+      var box = document.getElementById("regionBestBox");
       if (!box) return;
-      var pins = SPOTS.map(function (sp) {
-        var p = mapXY(sp.lat, sp.lng);
-        var r = spotRatingOf(board, sp.id);
-        var sel = state.selectedId === sp.id;
-        return '<g class="map-pin" data-select="' + sp.id + '" role="button" aria-label="在地圖上選 ' + esc(sp.name) + '，評分 ' + (r > 0 ? r.toFixed(1) : "無資料") + '，點了開詳情">' +
-          "<title>" + esc(sp.name) + "・評分 " + (r > 0 ? r.toFixed(1) : "—") + "</title>" +
-          '<circle cx="' + p.x + '" cy="' + p.y + '" r="' + (sel ? 8 : 5.5) + '" fill="' + ratingColor(r) + '" stroke="' + (sel ? "var(--coral)" : "var(--surface)") + '" stroke-width="' + (sel ? 2.5 : 1.5) + '"/>' +
-          (sel ? '<text x="' + p.x + '" y="' + (p.y - 12) + '" text-anchor="middle" font-size="11" font-weight="700" fill="var(--text)" style="paint-order:stroke;stroke:var(--surface);stroke-width:3px;">' + esc(sp.name) + "</text>" : "") +
-          "</g>";
+      var label = boardDayLabel(board);
+      var cards = REGION_GROUPS.map(function (g) {
+        var best = regionBestSummary(board, g.key);
+        if (!best) {
+          return '<div class="region-best-card" aria-label="' + esc(g.label) + label + '尚無預報資料">' +
+            '<span class="dim" style="display:block;font-size:0.75rem;font-weight:700;">' + esc(g.label) + '</span>' +
+            '<span style="display:block;margin-top:0.375rem;font-size:1rem;font-weight:700;">尚無資料</span>' +
+            '<span class="dim" style="display:block;margin-top:0.25rem;font-size:0.8125rem;">這次沒抓到這一區的預報。</span></div>';
+        }
+        var d = best.day;
+        var aria = g.label + label + "最佳浪點 " + best.spot.name + "，評分 " + d.rating.toFixed(1) +
+          "，湧浪 " + fmt(d.avgSwell) + " 公尺、週期 " + fmt(d.avgPeriod, 0) + " 秒" +
+          (d.bestWindow ? "，最佳時段 " + d.bestWindow.start + " 到 " + d.bestWindow.end : "") + "，查看詳細浪況";
+        return '<button type="button" class="region-best-card" data-select="' + best.spot.id + '" aria-label="' + esc(aria) + '">' +
+          '<span style="display:flex;align-items:center;justify-content:space-between;gap:0.5rem;">' +
+          '<span class="dim" style="font-size:0.75rem;font-weight:700;">' + esc(g.label) + '</span>' +
+          '<span style="display:inline-flex;align-items:center;gap:0.25rem;flex-shrink:0;">' + starsHtml(d.rating, 13) +
+          '<span class="font-data" style="font-size:0.875rem;font-weight:700;color:' + ratingColor(d.rating) + ';">' + d.rating.toFixed(1) + '</span></span></span>' +
+          '<span style="display:block;margin-top:0.375rem;font-size:1.0625rem;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + esc(best.spot.name) +
+          '<span class="dim" style="margin-left:0.375rem;font-size:0.75rem;font-weight:400;">' + esc(best.spot.area) + '</span></span>' +
+          '<span class="font-data" style="display:block;margin-top:0.375rem;font-size:0.875rem;">湧浪 ' + fmt(d.avgSwell) + " m・" + d.swellDirLabel + "・週期 " + fmt(d.avgPeriod, 0) + " 秒</span>" +
+          (d.bestWindow ? '<span class="dim" style="display:flex;align-items:center;gap:0.25rem;margin-top:0.25rem;font-size:0.75rem;">' + icon("clock", 12) + " 最佳 " + d.bestWindow.start + "–" + d.bestWindow.end + "</span>" : "") +
+          "</button>";
       }).join("");
-      box.innerHTML = '<div style="display:flex;align-items:center;justify-content:space-between;gap:0.5rem;flex-wrap:wrap;">' +
-        '<h2 style="margin:0;display:flex;align-items:center;gap:0.375rem;font-size:1rem;font-weight:700;">' + icon("pin", 16) + ' 浪點地圖<span class="dim" style="font-size:0.75rem;font-weight:400;">內嵌簡圖・免外部圖磚・點圖釘開詳情</span></h2>' +
-        '<div role="group" aria-label="地圖縮放分區" style="display:flex;flex-wrap:wrap;gap:0.375rem;">' + MAP_ZOOMS.map(function (z) {
-          return '<button type="button" class="map-zoom-btn' + (state.mapRegion === z.key ? " on" : "") + '" data-map-region="' + z.key + '" aria-pressed="' + (state.mapRegion === z.key) + '">' + z.label + "</button>";
-        }).join("") + "</div></div>" +
-        '<svg viewBox="' + mapViewBox(state.mapRegion) + '" width="100%" style="display:block;margin-top:0.5rem;max-height:26rem;" role="img" aria-label="台灣浪點地圖，43 個浪點以評分顏色標示">' +
-        '<path d="' + outlinePath(TAIWAN_OUTLINE) + '" fill="var(--surface-2)" stroke="var(--dim)" stroke-width="1.2" stroke-linejoin="round"/>' +
-        '<path d="' + outlinePath(PENGHU_OUTLINE) + '" fill="var(--surface-2)" stroke="var(--dim)" stroke-width="1.2" stroke-linejoin="round"/>' +
-        pins + "</svg>" +
-        '<p class="dim" style="margin:0.375rem 0 0;font-size:0.75rem;">圖釘顏色＝' + boardDayLabel(board) + '評分（紅 ≥4・綠 ≥3・黃 ≥2・灰 &lt;2）；海岸線為簡圖，位置依浪點座標標示。</p>';
+      box.innerHTML = '<h2 style="margin:0;display:flex;align-items:center;gap:0.375rem;font-size:1rem;font-weight:700;">' + icon("trophy", 16) + " " + label + '各區最佳浪點</h2>' +
+        '<div class="region-best-grid">' + cards + "</div>";
     }
     // 浪點列的來源徽章（氣象署為主／Open-Meteo）＋地形警示（目前僅沙崙「禁止下水」）
     function srcBadgeHtml(spot) {
@@ -2304,7 +2275,7 @@ var TIDE_MODELS = {
       renderDayPick(board);
       renderDayAnalysis(board);
       renderSpotPickers(board);
-      renderMap(board);
+      renderRegionBest(board);
       renderFavList(board);
     }
     function renderAll() {
@@ -2859,8 +2830,6 @@ var TIDE_MODELS = {
         if (t.getAttribute) {
           var mnav = t.getAttribute("data-mnav");
           if (mnav) { setMobileSection(mnav); window.scrollTo({ top: 0 }); return; }
-          var mreg = t.getAttribute("data-map-region");
-          if (mreg) { state.mapRegion = mreg; renderMap(computeBoard()); return; }
           var fav = t.getAttribute("data-fav");
           if (fav) {
             state.favorites[fav] = !state.favorites[fav];
