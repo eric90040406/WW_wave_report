@@ -163,6 +163,14 @@
       .period-chip { border-radius: 9999px; padding: 0.25rem 0.625rem; font-size: 0.75rem; font-weight: 500; background: var(--surface); min-height: 2rem; }
       .period-chip.on { background: var(--accent); color: var(--on-accent); }
       .verdict-row { display: flex; align-items: center; gap: 0.75rem; border-radius: 0.75rem; background: var(--surface-2); padding: 0.625rem 0.875rem; }
+      /* 羅盤獨立全寬卡片：圓圈置中放大，圖例在羅盤下方逐行排列（手機／桌機同一結構） */
+      .compass-card { background: var(--surface-2); border-radius: 1rem; padding: 1rem 1rem 0.75rem; }
+      .compass-card svg { display: block; width: min(100%, 480px); height: auto; margin: 0 auto; }
+      .compass-legend { display: flex; flex-direction: column; width: 100%; max-width: 32rem; margin: 0.25rem auto 0; }
+      .compass-legend-row { display: flex; align-items: center; gap: 0.625rem; padding: 0.5rem 0.25rem; line-height: 1.9; font-size: 0.9rem; }
+      .compass-legend-row + .compass-legend-row { border-top: 1px solid var(--border); }
+      .compass-legend-name { flex-shrink: 0; font-weight: 700; min-width: 4.5rem; }
+      .compass-swatch { flex-shrink: 0; width: 1.125rem; border-radius: 3px; }
       .fit-badge { flex-shrink: 0; border-radius: 9999px; padding: 0.125rem 0.5rem; font-size: 0.75rem; font-weight: 700; }
       .tile-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.625rem; }
       .tile { background: var(--surface-2); border-radius: 0.75rem; padding: 0.75rem; }
@@ -350,9 +358,12 @@
        的潮汐、時間拉桿互動面板。浪點清單改下拉式（先選大區域、再選該區
        浪點，選項附評分；搜尋篩選下拉選項）；數據分析拿掉各地區數據區塊，
        只留各地區水溫圖表；詳情拿掉三段文字說明、浪點介紹與逐時清單，
-       資料來源／浮標壓成純數值短行，圖表加強標示（羅盤箭頭尖端方位＋
-       度數、圖例含最佳浪向／風向區間、浪高／風速／潮汐圖在選定時間點
-       直接標數值）。手機版（<1024px）改底部導覽列（今日浪況／浪點／
+       資料來源／浮標壓成純數值短行，圖表加強標示（浪高／風速／潮汐圖在選定時間點
+       直接標數值）。羅盤為獨立全寬卡片：圓圈直徑約 290px 置中、八方位全在
+       圓圈外圍、湧浪（青）／風（橘）箭頭標籤只寫方向＋度數並放在尖端外側
+       （方向接近時風標籤自動側移）、最佳浪向／風向以淡色扇形標示且名稱在
+       扇形外側避開方位字、數字說明移到羅盤下方逐行圖例（湧浪／最佳浪向／
+       風／最佳風向）；手機與桌機同一結構。手機版（<1024px）改底部導覽列（今日浪況／浪點／
        收藏）切換分段卡片、日期橫向卡、詳情時間操作列固定在導覽列上方；
        桌機維持左側固定控制欄，兩版共用同一份狀態。地圖為頁面內嵌的
        台灣 SVG 簡圖（海岸線與 43 個浪點座標直接畫在頁面裡，不載入任何
@@ -1777,7 +1788,10 @@ var TIDE_MODELS = {
       return { center: (arcStart + span / 2) % 360, half: Math.max(span / 2, 11) };
     }
     function compassSvg(spot, swellDir, windDir) {
-      var cx = 80, cy = 80, r = 62;
+      // 羅盤重新設計：viewBox 480、圓半徑 145（顯示寬 480 時圓直徑約 290px），
+      // 八方位全部在圓圈外圍；最佳浪向／風向以淡色扇形標示、名稱在扇形外側並避開方位字；
+      // 箭頭標籤只寫方向＋度數、放在各自尖端外側，兩箭頭方向接近時風標籤自動側移避開重疊。
+      var cx = 240, cy = 240, r = 145;
       function pt(deg, len) {
         var rad = deg * Math.PI / 180;
         return { x: cx + len * Math.sin(rad), y: cy - len * Math.cos(rad) };
@@ -1785,27 +1799,66 @@ var TIDE_MODELS = {
       function wedge(center, half, color) {
         var p1 = pt(center - half, r), p2 = pt(center + half, r);
         var large = (half * 2) > 180 ? 1 : 0;
-        return '<path d="M ' + cx + " " + cy + " L " + p1.x.toFixed(1) + " " + p1.y.toFixed(1) + " A " + r + " " + r + " 0 " + large + " 1 " + p2.x.toFixed(1) + " " + p2.y.toFixed(1) + ' Z" fill="' + color + '" opacity="0.16"/>';
+        return '<path d="M ' + cx + " " + cy + " L " + p1.x.toFixed(1) + " " + p1.y.toFixed(1) + " A " + r + " " + r + " 0 " + large + " 1 " + p2.x.toFixed(1) + " " + p2.y.toFixed(1) + ' Z" fill="' + color + '" opacity="0.14"/>';
       }
-      // 箭頭指向流向（來源方向＋180°），尖端直接標方位＋度數
-      function arrow(fromDeg, len, color, width) {
-        if (fromDeg == null) return "";
-        var p = pt(fromDeg + 180, len);
-        var tp = pt(fromDeg + 180, len + 13);
-        var anchor = tp.x > cx + 14 ? "start" : tp.x < cx - 14 ? "end" : "middle";
-        var tx = anchor === "start" ? tp.x - 4 : anchor === "end" ? tp.x + 4 : tp.x;
-        return '<g stroke="' + color + '" stroke-width="' + width + '" stroke-linecap="round"><line x1="' + cx + '" y1="' + cy + '" x2="' + p.x.toFixed(1) + '" y2="' + p.y.toFixed(1) + '"/><circle cx="' + p.x.toFixed(1) + '" cy="' + p.y.toFixed(1) + '" r="' + (width + 1.5) + '" fill="' + color + '" stroke="none"/></g>' +
-          '<text x="' + tx.toFixed(1) + '" y="' + (tp.y + 3.5).toFixed(1) + '" text-anchor="' + anchor + '" font-size="10.5" font-weight="700" fill="' + color + '" style="paint-order:stroke;stroke:var(--surface);stroke-width:3px;">' + dirLabel(fromDeg) + " " + Math.round(fromDeg) + "°</text>";
+      // 八個方位：全部移到圓圈外圍（半徑 r+27），留足間距
+      var CARDINALS = [[0, "北"], [45, "東北"], [90, "東"], [135, "東南"], [180, "南"], [225, "西南"], [270, "西"], [315, "西北"]];
+      var cardinalHtml = CARDINALS.map(function (c) {
+        var p = pt(c[0], r + 27);
+        return '<text x="' + p.x.toFixed(1) + '" y="' + (p.y + 5.5).toFixed(1) + '" text-anchor="middle" font-size="16" font-weight="600" fill="var(--dim)">' + c[1] + "</text>";
+      }).join("");
+      // 扇形名稱：放在扇形外側（半徑 r+58），角度太靠近任一方位字（45° 倍數）時側移避開
+      function sectorLabelAngle(center) {
+        var nearest = Math.round(center / 45) * 45;
+        var d = ((center - nearest + 540) % 360) - 180;
+        if (Math.abs(d) < 26) return (center + (d >= 0 ? 32 : -32) + 360) % 360;
+        return center;
+      }
+      function sectorLabel(center, text, color) {
+        var p = pt(sectorLabelAngle(center), r + 58);
+        return '<text x="' + p.x.toFixed(1) + '" y="' + (p.y + 5).toFixed(1) + '" text-anchor="middle" font-size="14" font-weight="700" fill="' + color + '">' + text + "</text>";
+      }
+      // 箭頭指向流向（來源方向＋180°）；標籤只寫方向＋度數，放在尖端外側。
+      // 兩支箭頭方向接近（<30°）時，風標籤沿垂直方向側移，避開湧浪標籤。
+      function arrowGeom(fromDeg, len) {
+        if (fromDeg == null) return null;
+        var flow = fromDeg + 180;
+        return { flow: flow, tip: pt(flow, len), label: pt(flow, len + 26) };
+      }
+      var swellGeom = arrowGeom(swellDir, 120);
+      var windGeom = arrowGeom(windDir, 98);
+      if (swellGeom && windGeom && angDiff(swellDir, windDir) < 30) {
+        var radW = windGeom.flow * Math.PI / 180;
+        var pvx = Math.cos(radW), pvy = Math.sin(radW);
+        var dx = windGeom.label.x - swellGeom.label.x, dy = windGeom.label.y - swellGeom.label.y;
+        var side = (dx * pvx + dy * pvy) >= 0 ? 1 : -1;
+        windGeom.label = { x: windGeom.label.x + side * pvx * 30, y: windGeom.label.y + side * pvy * 30 };
+      }
+      function arrow(geom, fromDeg, color, width) {
+        if (!geom) return "";
+        var lp = geom.label;
+        var anchor = lp.x > cx + 22 ? "start" : lp.x < cx - 22 ? "end" : "middle";
+        var tx = anchor === "start" ? lp.x - 5 : anchor === "end" ? lp.x + 5 : lp.x;
+        return '<g stroke="' + color + '" stroke-width="' + width + '" stroke-linecap="round"><line x1="' + cx + '" y1="' + cy + '" x2="' + geom.tip.x.toFixed(1) + '" y2="' + geom.tip.y.toFixed(1) + '"/><circle cx="' + geom.tip.x.toFixed(1) + '" cy="' + geom.tip.y.toFixed(1) + '" r="' + (width + 1.5) + '" fill="' + color + '" stroke="none"/></g>' +
+          '<text x="' + tx.toFixed(1) + '" y="' + (lp.y + 5).toFixed(1) + '" text-anchor="' + anchor + '" font-size="14.5" font-weight="700" fill="' + color + '" style="paint-order:stroke;stroke:var(--surface);stroke-width:3.5px;">' + dirLabel(fromDeg) + " " + Math.round(fromDeg) + "°</text>";
       }
       var swellArc = dirsArc(spot.bestSwellDirs || []);
       var windArc = dirsArc(spot.bestWindDirs || []);
-      return '<svg viewBox="0 0 160 160" width="150" height="150" role="img" aria-label="湧浪與風向羅盤，箭頭尖端標示方位與度數，陰影為此浪點最佳浪向與風向區間" style="flex-shrink:0;">' +
+      var swellCenter = swellArc ? swellArc.center : spot.facing;
+      var windCenter = windArc ? windArc.center : (spot.facing + 180) % 360;
+      // 兩個扇形名稱角度太接近時，把風向名稱再往外側錯開一點角度，避免彼此重疊
+      if (angDiff(sectorLabelAngle(swellCenter), sectorLabelAngle(windCenter)) < 20) {
+        windCenter = (windCenter + 28) % 360;
+      }
+      return '<svg viewBox="0 0 480 480" role="img" aria-label="湧浪與風向羅盤：八個方位標示於圓圈外圍，箭頭尖端外側標示方位與度數，淡色扇形為此浪點最佳浪向與最佳風向區間，名稱標於扇形外側">' +
+        '<circle cx="240" cy="240" r="145" fill="var(--surface)"/>' +
         (swellArc ? wedge(swellArc.center, swellArc.half, "#1fbfa8") : wedge(spot.facing, 55, "#1fbfa8")) +
         (windArc ? wedge(windArc.center, windArc.half, "#f5b04c") : wedge((spot.facing + 180) % 360, 50, "#f5b04c")) +
-        '<circle cx="80" cy="80" r="62" fill="none" stroke="var(--border)" stroke-width="1.5"/><circle cx="80" cy="80" r="3" fill="var(--dim)"/>' +
-        '<text x="80" y="11" text-anchor="middle" font-size="11" fill="var(--dim)">北</text><text x="80" y="156" text-anchor="middle" font-size="11" fill="var(--dim)">南</text>' +
-        '<text x="152" y="84" text-anchor="middle" font-size="11" fill="var(--dim)">東</text><text x="8" y="84" text-anchor="middle" font-size="11" fill="var(--dim)">西</text>' +
-        arrow(swellDir, 52, "#1fbfa8", 3.5) + arrow(windDir, 40, "#f5b04c", 2.5) + "</svg>";
+        '<circle cx="240" cy="240" r="145" fill="none" stroke="var(--border)" stroke-width="1.5"/><circle cx="240" cy="240" r="3.5" fill="var(--dim)"/>' +
+        cardinalHtml +
+        sectorLabel(swellCenter, "最佳浪向", "#0e9b85") +
+        sectorLabel(windCenter, "最佳風向", "#d97706") +
+        arrow(swellGeom, swellDir, "#1fbfa8", 4) + arrow(windGeom, windDir, "#f5b04c", 3) + "</svg>";
     }
 
     // --- SVG 圖表（手寫，不依賴圖表庫；selIdx 為選定時間的位置） ---
@@ -2534,13 +2587,13 @@ var TIDE_MODELS = {
           tFit) +
         "</div>" +
         '<div style="margin-top:1rem;display:flex;flex-direction:column;gap:0.75rem;">' +
-        '<div style="display:flex;align-items:center;gap:0.75rem;flex-wrap:wrap;">' + compassSvg(spot, sel.swellDirection, sel.windDirection) +
-        '<div style="font-size:0.8125rem;line-height:1.8;min-width:12rem;flex:1;">' +
-        '<p style="margin:0;"><span style="display:inline-block;width:1rem;height:4px;border-radius:2px;background:#1fbfa8;vertical-align:middle;margin-right:0.375rem;"></span><span class="font-data" style="font-weight:700;">湧浪向 ' + dirLabel(sel.swellDirection) + (sel.swellDirection != null ? "（" + Math.round(sel.swellDirection) + "°）" : "") + "・浪高 " + fmt(sel.swellHeight) + " m・週期 " + fmt(sel.swellPeriod) + " 秒</span></p>" +
-        '<p class="dim" style="margin:0;font-size:0.75rem;">最佳浪向區間：' + (spot.bestSwellLabel ? esc(spot.bestSwellLabel) : sectorText(spot.facing, 55)) + "</p>" +
-        '<p style="margin:0.375rem 0 0;"><span style="display:inline-block;width:1rem;height:4px;border-radius:2px;background:#f5b04c;vertical-align:middle;margin-right:0.375rem;"></span><span class="font-data" style="font-weight:700;">風向 ' + dirLabel(sel.windDirection) + (sel.windDirection != null ? "（" + Math.round(sel.windDirection) + "°）" : "") + "・" + (sel.windSpeed != null ? Math.round(sel.windSpeed) : "—") + " km/h" + (rel ? "・" + WIND_REL_LABEL[rel] : "") + "</span></p>" +
-        '<p class="dim" style="margin:0;font-size:0.75rem;">最佳風向區間：' + (spot.bestWindLabel ? esc(spot.bestWindLabel) : sectorText((spot.facing + 180) % 360, 50)) + "</p>" +
-        '<p class="dim" style="margin:0.375rem 0 0;font-size:0.75rem;">羅盤陰影：綠＝最佳浪向區間・黃＝最佳風向區間；箭頭尖端標方位＋度數。</p></div></div>' +
+        '<div class="compass-card">' + compassSvg(spot, sel.swellDirection, sel.windDirection) +
+        '<div class="compass-legend">' +
+        '<div class="compass-legend-row"><span class="compass-swatch" style="height:4px;background:#1fbfa8;"></span><span class="compass-legend-name">湧浪</span><span class="font-data" style="font-weight:700;">' + dirLabel(sel.swellDirection) + (sel.swellDirection != null ? " " + Math.round(sel.swellDirection) + "°" : "") + "・浪高 " + fmt(sel.swellHeight) + " m・週期 " + fmt(sel.swellPeriod) + " 秒</span></div>" +
+        '<div class="compass-legend-row"><span class="compass-swatch" style="height:0.625rem;background:#1fbfa8;opacity:0.3;"></span><span class="compass-legend-name">最佳浪向</span><span>' + (spot.bestSwellLabel ? esc(spot.bestSwellLabel) : sectorText(spot.facing, 55)) + "</span></div>" +
+        '<div class="compass-legend-row"><span class="compass-swatch" style="height:4px;background:#f5b04c;"></span><span class="compass-legend-name">風</span><span class="font-data" style="font-weight:700;">' + dirLabel(sel.windDirection) + "風" + (sel.windDirection != null ? " " + Math.round(sel.windDirection) + "°" : "") + "・" + (sel.windSpeed != null ? Math.round(sel.windSpeed) : "—") + " km/h" + (rel ? "・" + WIND_REL_LABEL[rel] : "") + "</span></div>" +
+        '<div class="compass-legend-row"><span class="compass-swatch" style="height:0.625rem;background:#f5b04c;opacity:0.35;"></span><span class="compass-legend-name">最佳風向</span><span>' + (spot.bestWindLabel ? esc(spot.bestWindLabel) : sectorText((spot.facing + 180) % 360, 50)) + "</span></div>" +
+        "</div></div>" +
         '<div class="tile-grid">' +
         tile("waves", sel.time + " 浪高", fmt(sel.waveHeight) + " m", "湧浪 " + fmt(sel.swellHeight) + " m・" + dirLabel(sel.swellDirection) + "・" + fmt(sel.swellPeriod) + " 秒") +
         tile("wind", sel.time + " 風", sel.windSpeed != null ? Math.round(sel.windSpeed) + " km/h" : "—", dirLabel(sel.windDirection) + "風" + (rel ? "・" + WIND_REL_LABEL[rel] : "") + "・陣風 " + (sel.windGusts != null ? Math.round(sel.windGusts) : "—")) +
