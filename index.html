@@ -51,7 +51,7 @@
       a { color: var(--accent); }
       input { font: inherit; color: inherit; }
       .font-data { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-variant-numeric: tabular-nums; }
-      .wrap { margin: 0 auto; width: 100%; max-width: 72rem; padding: 0 1rem 2.5rem; }
+      .wrap { margin: 0 auto; width: 100%; max-width: 80rem; padding: 0 1rem 2.5rem; }
       .card { background: var(--surface); border-radius: 1rem; box-shadow: 0 1px 2px rgba(4, 38, 58, 0.08); }
       .dim { color: var(--dim); }
       .btn-accent {
@@ -136,6 +136,28 @@
       .search-input::placeholder { color: var(--dim); }
       footer { padding-top: 1.5rem; font-size: 0.75rem; line-height: 1.7; color: var(--dim); }
       footer a { display: inline-block; padding: 0.25rem 0; }
+      /* 左右分欄版面：窄螢幕時左欄全寬排在上方，寬螢幕時左欄固定、右欄捲動 */
+      .layout-home { display: flex; flex-direction: column; gap: 1rem; }
+      .home-rail { display: flex; flex-direction: column; gap: 0.75rem; min-width: 0; }
+      .home-main { min-width: 0; }
+      .rail-card { padding: 0.875rem; }
+      .rail-h { margin: 0 0 0.625rem; font-size: 0.875rem; font-weight: 700; }
+      .quick-pick { display: block; width: 100%; text-align: left; padding: 0.875rem; min-height: 0; }
+      .home-rail .chip { background: var(--surface-2); }
+      .home-rail .chip.on { background: var(--accent); color: var(--on-accent); }
+      .home-rail .day-cell { background: var(--surface-2); }
+      .home-rail .day-cell.on { background: var(--accent); color: var(--on-accent); }
+      .detail-layout { display: flex; flex-direction: column; gap: 1rem; }
+      .detail-rail { min-width: 0; }
+      .detail-main { min-width: 0; }
+      @media (min-width: 1024px) {
+        .layout-home { display: grid; grid-template-columns: 19rem minmax(0, 1fr); gap: 1.25rem; align-items: start; }
+        .home-rail { position: sticky; top: 1rem; max-height: calc(100vh - 2rem); overflow-y: auto; padding-bottom: 0.25rem; }
+        .home-rail .day-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .detail-layout { display: grid; grid-template-columns: 21rem minmax(0, 1fr); gap: 1.25rem; align-items: start; }
+        .detail-rail { position: sticky; top: 1rem; max-height: calc(100vh - 2rem); overflow-y: auto; padding-bottom: 0.25rem; }
+        .detail-rail .sticky-tools { position: static; margin: 0; padding: 0; background: transparent; }
+      }
     </style>
   </head>
   <body>
@@ -166,33 +188,45 @@
       </div>
 
       <div id="board" style="display:none;">
-        <section aria-label="未來七日浪況總覽" style="margin-bottom:1rem;">
-          <div id="dayStrip" class="day-strip" role="group" aria-label="選擇要看的日期"></div>
-          <p class="dim" style="margin:0;padding-top:0.375rem;font-size:0.75rem;">數字＝當天白天全台平均評分（0–5），下方是當天最佳浪點；點任一天，下面的首選、分析與清單都會跟著換。</p>
-        </section>
+        <div class="layout-home">
+          <aside class="home-rail" aria-label="控制欄">
+            <section class="card rail-card" aria-label="未來七日浪況總覽">
+              <h2 class="rail-h">未來七日</h2>
+              <div id="dayStrip" class="day-strip" role="group" aria-label="選擇要看的日期"></div>
+              <p class="dim" style="margin:0;padding-top:0.5rem;font-size:0.75rem;line-height:1.6;">數字＝當天白天全台平均評分（0–5），下方是當天最佳浪點；點任一天，右邊的首選、分析與清單都會跟著換。</p>
+            </section>
 
-        <section id="dayPickBox" class="card" style="padding:1rem;margin-bottom:1rem;"></section>
+            <section class="card rail-card" aria-label="搜尋與地區篩選">
+              <h2 class="rail-h">找浪點</h2>
+              <div style="position:relative;">
+                <svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="position:absolute;left:0.75rem;top:50%;transform:translateY(-50%);color:var(--dim);pointer-events:none;"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+                <label for="spotSearch" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);">搜尋浪點</label>
+                <input id="spotSearch" class="search-input" type="search" placeholder="搜尋浪點或地區（例如：金樽、宜蘭、澎湖）" style="background:var(--surface-2);" />
+              </div>
+              <div id="regionBar" role="group" aria-label="依地區篩選浪點" style="display:flex;flex-wrap:wrap;gap:0.5rem;padding-top:0.625rem;"></div>
+            </section>
 
-        <section id="dayAnalysisBox" class="card" style="padding:1rem;margin-bottom:1rem;"></section>
+            <div id="quickPickBox"></div>
+          </aside>
 
-        <div style="position:relative;padding-top:0.5rem;">
-          <svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="position:absolute;left:0.75rem;top:50%;transform:translateY(-50%);color:var(--dim);pointer-events:none;"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
-          <label for="spotSearch" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);">搜尋浪點</label>
-          <input id="spotSearch" class="search-input" type="search" placeholder="搜尋浪點或地區（例如：金樽、宜蘭、澎湖）" />
+          <div class="home-main">
+            <section id="dayPickBox" class="card" style="padding:1rem;margin-bottom:1rem;"></section>
+
+            <section id="dayAnalysisBox" class="card" style="padding:1rem;margin-bottom:1rem;"></section>
+
+            <h2 id="listTitle" style="margin:0;padding:0.25rem 0 0.5rem;font-size:1rem;font-weight:700;"></h2>
+            <div id="spotList"></div>
+
+            <div id="detailAnchor" style="scroll-margin-top:1rem;"></div>
+            <div id="detailBox"></div>
+
+            <footer>
+              資料來源：Open-Meteo Marine API（浪高、湧浪、水溫）與 Weather API（風、氣溫、降雨），開啟頁面時即時抓取，也可按上方「更新」重新整理，頁面開啟時每 5 分鐘自動更新一次。
+              浪點資訊（面向、最佳浪向／風向／潮汐、浪型、海床、左右跑、程度）整理自 SwellEye 各浪點頁面；潮汐依 SwellEye 與中央氣象署官方測站潮汐表校準（調和模型推算），僅供安排行程參考，正式潮汐請查<a href="https://www.cwa.gov.tw/V8/C/M/Fishery/home.html" target="_blank" rel="noopener">中央氣象署潮汐預報</a>。下水前請留意現場海況與警示旗。
+              本頁為靜態分享版（純數據，無地圖），收藏只保留在這次開啟期間。
+            </footer>
+          </div>
         </div>
-        <div id="regionBar" role="group" aria-label="依地區篩選浪點" style="display:flex;flex-wrap:wrap;gap:0.5rem;padding:0.5rem 0;"></div>
-
-        <h2 id="listTitle" style="margin:0;padding:0.25rem 0 0.5rem;font-size:1rem;font-weight:700;"></h2>
-        <div id="spotList"></div>
-
-        <div id="detailAnchor" style="scroll-margin-top:1rem;"></div>
-        <div id="detailBox"></div>
-
-        <footer>
-          資料來源：Open-Meteo Marine API（浪高、湧浪、水溫）與 Weather API（風、氣溫、降雨），開啟頁面時即時抓取，也可按上方「更新」重新整理，頁面開啟時每 5 分鐘自動更新一次。
-          浪點資訊（面向、最佳浪向／風向／潮汐、浪型、海床、左右跑、程度）整理自 SwellEye 各浪點頁面；潮汐依 SwellEye 與中央氣象署官方測站潮汐表校準（調和模型推算），僅供安排行程參考，正式潮汐請查<a href="https://www.cwa.gov.tw/V8/C/M/Fishery/home.html" target="_blank" rel="noopener">中央氣象署潮汐預報</a>。下水前請留意現場海況與警示旗。
-          本頁為靜態分享版（純數據，無地圖），收藏只保留在這次開啟期間。
-        </footer>
       </div>
     </main>
 
@@ -1403,6 +1437,19 @@ var TIDE_MODELS = {
       }
       box.innerHTML = html;
     }
+    function renderQuickPick(board) {
+      var box = document.getElementById("quickPickBox");
+      var pick = board.dayTopPick;
+      if (!pick) { box.innerHTML = ""; box.style.display = "none"; return; }
+      box.style.display = "";
+      var label = board.isToday ? "今日最佳" : boardDayLabel(board) + "最佳";
+      box.innerHTML = '<button type="button" class="card quick-pick" data-select="' + pick.spotId + '" aria-label="快速查看' + label + " " + esc(pick.spotName) + '詳細分析">' +
+        '<span style="display:flex;align-items:center;gap:0.375rem;font-size:0.8125rem;font-weight:600;color:var(--coral);">' + icon("trophy", 14) + " " + label + "・快速入口</span>" +
+        '<span style="display:flex;align-items:baseline;gap:0.5rem;margin-top:0.375rem;"><span style="font-size:1.25rem;font-weight:700;">' + esc(pick.spotName) + "</span>" +
+        '<span class="font-data" style="font-size:1.125rem;font-weight:700;color:' + ratingColor(pick.rating) + ';">' + pick.rating.toFixed(1) + "</span></span>" +
+        '<span class="dim" style="display:block;margin-top:0.25rem;font-size:0.8125rem;line-height:1.6;">' + esc(pick.reason) + "</span>" +
+        '<span style="display:inline-flex;align-items:center;gap:2px;margin-top:0.5rem;font-size:0.875rem;font-weight:600;color:var(--accent);">查看詳細 ' + icon("chevron", 14) + "</span></button>";
+    }
     function renderDayAnalysis(board) {
       var box = document.getElementById("dayAnalysisBox");
       var withDay = board.summaries.filter(function (s) { return s.day != null; });
@@ -1529,6 +1576,7 @@ var TIDE_MODELS = {
       document.getElementById("todayLine").textContent = shortDate(board.today) + "（" + weekdayLabel(board.today) + "）台灣浪況總覽";
       document.getElementById("pageTitle").textContent = board.isToday ? "今天哪裡有浪？" : boardDayLabel(board) + "哪裡有浪？";
       renderDayStrip(board);
+      renderQuickPick(board);
       renderDayPick(board);
       renderDayAnalysis(board);
       renderRegions();
@@ -1630,6 +1678,7 @@ var TIDE_MODELS = {
       if (state.hourIdx >= ctx.hours.length) state.hourIdx = Math.max(0, ctx.hours.length - 1);
       var fav = !!state.favorites[spot.id];
       var html = '<section class="card" style="margin-top:1rem;padding:1rem;" aria-label="' + esc(spot.name) + '詳細分析">' +
+        '<div class="detail-layout"><div class="detail-rail">' +
         '<div style="display:flex;align-items:flex-start;justify-content:space-between;gap:0.5rem;"><div>' +
         '<h2 style="margin:0;font-size:1.25rem;font-weight:700;">' + esc(spot.name) + '<span class="dim" style="margin-left:0.5rem;font-size:0.875rem;font-weight:400;">' + esc(spot.area) + "</span></h2>" +
         '<p class="dim" style="margin:0.125rem 0 0;font-size:0.875rem;">' + (spot.breakType ? esc(spot.breakType) + "・" : "") + esc(spot.level) + "・海灘朝向" + dirLabel(spot.facing) + "（" + spot.facing + "°）</p></div>" +
@@ -1646,19 +1695,20 @@ var TIDE_MODELS = {
           icon("clock", 16) + " " + shortDate(ctx.date) + " 最佳下水時段 " + ctx.bestWindow.start + "–" + ctx.bestWindow.end + "（平均評分 " + ctx.bestWindow.avgRating.toFixed(1) + "）— 點這裡跳到那個時間</button>";
       }
       if (!ctx.entry) {
-        html += '<p style="background:var(--surface-2);border-radius:0.75rem;padding:1rem;font-size:0.875rem;" class="dim">這個浪點目前還沒有預報資料，請按上方「更新」再試一次。</p></section>';
+        html += '<p style="background:var(--surface-2);border-radius:0.75rem;padding:1rem;font-size:0.875rem;" class="dim">這個浪點目前還沒有預報資料，請按上方「更新」再試一次。</p></div></div></section>';
         box.innerHTML = html;
         return;
       }
-      // 固定時間拉桿＋分頁（捲動圖表時也隨時可操作）
+      // 左欄：時間拉桿＋快速時段＋分頁＋逐時清單（寬螢幕固定在左邊）；右欄：評斷與圖表
       html += '<div class="sticky-tools"><div id="scrubberBox"></div>' +
         '<div class="tabbar" role="tablist" aria-label="浪點資訊分頁">' + DETAIL_TABS.map(function (t) {
           return '<button type="button" role="tab" class="tabbtn' + (state.detailTab === t.key ? " on" : "") + '" data-tab="' + t.key + '" aria-selected="' + (state.detailTab === t.key) + '">' + t.label + "</button>";
         }).join("") + "</div></div>" +
         '<div id="hourStripBox" style="padding-top:0.5rem;"></div>' +
-        '<div id="tabPanel" style="padding-top:0.75rem;"></div>' +
+        '</div><div class="detail-main">' +
+        '<div id="tabPanel"></div>' +
         '<p class="dim" style="margin:0;padding-top:1rem;font-size:0.75rem;">預報抓取時間：' +
-        (ctx.fetchedAt ? ctx.fetchedAt.toLocaleString("zh-TW", { timeZone: "Asia/Taipei" }) : "尚未抓取") + "・來源 Open-Meteo・頁面開啟時每 5 分鐘自動重新整理</p></section>";
+        (ctx.fetchedAt ? ctx.fetchedAt.toLocaleString("zh-TW", { timeZone: "Asia/Taipei" }) : "尚未抓取") + "・來源 Open-Meteo・頁面開啟時每 5 分鐘自動重新整理</p></div></div></section>";
       box.innerHTML = html;
       updateScrubber();
       renderHourStrip();
