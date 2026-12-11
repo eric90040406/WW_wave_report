@@ -365,7 +365,10 @@
        圓圈外圍、湧浪（青）／風（橘）箭頭標籤只寫方向＋度數並放在尖端外側
        （方向接近時風標籤自動側移）、最佳浪向／風向以淡色扇形標示且名稱在
        扇形外側避開方位字、數字說明移到羅盤下方逐行圖例（湧浪／最佳浪向／
-       風／最佳風向）；手機與桌機同一結構。手機版（<1024px）改底部導覽列（今日浪況／浪點／
+       風／最佳風向／地形底圖）；羅盤圓內另有淡色地形底圖（海岸線、沙色
+       陸地與淡藍海面，整張示意依海灘朝向旋轉、圓內標「海」／「陸」小字，
+       海灣／岬角／堤防／消波塊／礁石帶／河口依各浪點已存地形資料逐點
+       開關，透明度 0.1–0.45，畫在扇形與箭頭之下）；手機與桌機同一結構。手機版（<1024px）改底部導覽列（今日浪況／浪點／
        收藏）切換分段卡片、日期橫向卡、詳情時間操作列固定在導覽列上方；
        桌機維持左側固定控制欄，兩版共用同一份狀態。原地圖位置改為
        「各區最佳浪點」一覽：六個地區各一張小卡，顯示該區當日評分最高
@@ -1789,6 +1792,42 @@ var TIDE_MODELS = {
       var span = 360 - bestGap;
       return { center: (arcStart + span / 2) % 360, half: Math.max(span / 2, 11) };
     }
+    // 羅盤地形底圖：由該浪點自己的地形資料（浪型／海床／地形／擋風構造）推導，
+    // 與主版同一套規則：地形文字真的點名某元素才畫（只有消波塊不會憑空生出堤防）；
+    // 元素位置只取文字裡的方位詞（北堤／南堤／右側／左側，依海灘朝向換算成局部左右）；
+    // 文字沒給位置的元素用中性畫法（河口畫在正中、礁石沿整段海岸成帶、岬角兩端
+    // 都有岩肩），不宣稱資料沒有的一側。spot id 種子只改變海岸線彎曲深度，
+    // 不代表任何地理事實。
+    function deriveTerrainSketch(spot) {
+      var t = terrainFor(spot.id);
+      var text = spot.breakType + " " + (spot.seabed || "") + " " + t.terrain + " " + t.shelter;
+      var hasRiver = /河口|溪口|出海口/.test(text);
+      var hasTetrapod = text.indexOf("消波塊") >= 0;
+      var hasBreakwater = /堤防|防波堤|港堤|北堤|南堤|長堤|港牆/.test(text);
+      var hasReef = (spot.seabed != null && spot.seabed.indexOf("礁") >= 0) || /礁石|礁岩|岩岸|礁石區|淺礁/.test(t.terrain);
+      var hasHeadland = /岬角|海岬|奇萊鼻|都蘭鼻|麟山鼻|富貴角/.test(text);
+      var isBay = /海灣|半月形|新月形|弧形|沙灣|澳灣/.test(t.terrain);
+      var coast = hasHeadland ? "point" : isBay ? "bay" : (spot.breakType.indexOf("定點") >= 0 ? "point" : "straight");
+      // 堤防位置：局部座標的「左」朝向 (facing−90)°、「右」朝向 (facing+90)°，
+      // 北堤／南堤落在與真實北方／南方較接近的那一側。
+      var breakwaterPos = "center";
+      if (hasBreakwater) {
+        var leftDir = (spot.facing + 270) % 360;
+        var rightDir = (spot.facing + 90) % 360;
+        if (/北堤|北側|北邊/.test(text)) breakwaterPos = angDiff(leftDir, 0) <= angDiff(rightDir, 0) ? "left" : "right";
+        else if (/南堤|南側|南邊/.test(text)) breakwaterPos = angDiff(leftDir, 180) <= angDiff(rightDir, 180) ? "left" : "right";
+        else if (/右側|右邊/.test(text)) breakwaterPos = "right";
+        else if (/左側|左邊/.test(text)) breakwaterPos = "left";
+      }
+      var seed = 0, si;
+      for (si = 0; si < spot.id.length; si++) seed = (seed * 31 + spot.id.charCodeAt(si)) >>> 0;
+      var features = [coast === "bay" ? "海灣" : coast === "point" ? (hasHeadland ? "岬角" : "定點海岸") : "沙灘海岸"];
+      if (hasBreakwater) features.push("堤防");
+      if (hasTetrapod) features.push("消波塊");
+      if (hasReef) features.push("礁石區");
+      if (hasRiver) features.push("河口");
+      return { coast: coast, features: features, hasBreakwater: hasBreakwater, hasTetrapod: hasTetrapod, hasReef: hasReef, hasRiver: hasRiver, hasHeadland: hasHeadland, breakwaterPos: breakwaterPos, curve: 20 + (seed % 17) };
+    }
     function compassSvg(spot, swellDir, windDir) {
       // 羅盤重新設計：viewBox 480、圓半徑 145（顯示寬 480 時圓直徑約 290px），
       // 八方位全部在圓圈外圍；最佳浪向／風向以淡色扇形標示、名稱在扇形外側並避開方位字；
@@ -1852,8 +1891,67 @@ var TIDE_MODELS = {
       if (angDiff(sectorLabelAngle(swellCenter), sectorLabelAngle(windCenter)) < 20) {
         windCenter = (windCenter + 28) % 360;
       }
-      return '<svg viewBox="0 0 480 480" role="img" aria-label="湧浪與風向羅盤：八個方位標示於圓圈外圍，箭頭尖端外側標示方位與度數，淡色扇形為此浪點最佳浪向與最佳風向區間，名稱標於扇形外側">' +
+      // --- 地形底圖（淡色，裁切在圓內，畫在扇形與箭頭之下）---
+      // 局部座標沿用主版的畫法（圓心 180,180、海岸線在 y=182），以
+      // translate／scale 對到本版圓心 (240,240) 與半徑 145，再依海灘朝向
+      // rotate：局部「上」就是這個海灘面向的方向，海在海岸線上方、陸地
+      // 在下方，整張示意跟著浪點的真實朝向轉，哪邊是陸、哪邊是海一眼可辨。
+      var sketch = deriveTerrainSketch(spot);
+      var clipId = "terrain-clip-" + spot.id.replace(/[^a-z0-9-]/g, "");
+      var coastCtrlY = sketch.coast === "bay" ? 182 + sketch.curve + 14 : sketch.coast === "point" ? 182 - sketch.curve - 16 : 178;
+      function coastYAt(x) {
+        var tt = (x - 52) / 256;
+        return (1 - tt) * (1 - tt) * 182 + 2 * (1 - tt) * tt * coastCtrlY + tt * tt * 182;
+      }
+      var bwX = sketch.breakwaterPos === "right" ? 262 : sketch.breakwaterPos === "left" ? 98 : 180;
+      var bwTipX = bwX + (sketch.breakwaterPos === "right" ? -16 : sketch.breakwaterPos === "left" ? 16 : 0);
+      function tetrapodAt(x, y) {
+        return '<g stroke="#7a7568" stroke-width="1.6" stroke-linecap="round" opacity="0.55"><line x1="' + (x - 4).toFixed(1) + '" y1="' + (y - 4).toFixed(1) + '" x2="' + (x + 4).toFixed(1) + '" y2="' + (y + 4).toFixed(1) + '"/><line x1="' + (x - 4).toFixed(1) + '" y1="' + (y + 4).toFixed(1) + '" x2="' + (x + 4).toFixed(1) + '" y2="' + (y - 4).toFixed(1) + '"/></g>';
+      }
+      var terrainInner = '<path d="M 52 182 Q 180 ' + coastCtrlY + ' 308 182 L 308 308 L 52 308 Z" fill="#c9a86a" opacity="0.3"/>';
+      if (sketch.hasRiver) {
+        terrainInner += '<path d="M 180 308 C 170 262, 192 224, 180 178" fill="none" stroke="#3a9bc2" stroke-width="10" stroke-linecap="round" opacity="0.4"/>';
+      }
+      terrainInner += '<path d="M 52 182 Q 180 ' + coastCtrlY + ' 308 182" fill="none" stroke="#a98f56" stroke-width="2" opacity="0.45"/>';
+      if (sketch.hasHeadland) {
+        terrainInner += '<polygon points="52,198 122,148 142,192" fill="#6b7280" opacity="0.28"/><polygon points="308,198 238,148 218,192" fill="#6b7280" opacity="0.28"/>';
+      }
+      if (sketch.hasReef) {
+        [92, 128, 164, 200, 236, 268].forEach(function (rx, ri) {
+          terrainInner += '<ellipse cx="' + rx + '" cy="' + (coastYAt(rx) - 34 - (ri % 2) * 7).toFixed(1) + '" rx="9" ry="4.5" fill="#6b7280" opacity="0.26"/>';
+        });
+      }
+      if (sketch.hasBreakwater) {
+        terrainInner += '<line x1="' + bwX + '" y1="182" x2="' + bwTipX + '" y2="104" stroke="#8a8f93" stroke-width="7" stroke-linecap="round" opacity="0.45"/>';
+      }
+      if (sketch.hasTetrapod) {
+        for (var ti = 0; ti < 5; ti++) {
+          if (sketch.hasBreakwater) {
+            terrainInner += tetrapodAt(bwX + (bwTipX - bwX) * (ti / 4), 182 - (182 - 104) * (ti / 4));
+          } else {
+            var tX = 120 + ti * 30;
+            terrainInner += tetrapodAt(tX, coastYAt(tX) - 4);
+          }
+        }
+      }
+      terrainInner += '<path d="M 104 118 Q 180 104 256 118" fill="none" stroke="#1fbfa8" stroke-width="1.5" opacity="0.22"/>';
+      var terrainHtml =
+        '<defs><clipPath id="' + clipId + '"><circle cx="240" cy="240" r="145"/></clipPath></defs>' +
+        '<g clip-path="url(#' + clipId + ')" aria-hidden="true">' +
+        '<circle cx="240" cy="240" r="145" fill="#3a9bc2" opacity="0.1"/>' +
+        '<g transform="translate(240 240) scale(' + (r / 116).toFixed(4) + ') rotate(' + spot.facing + ') translate(-180 -180)">' + terrainInner + "</g></g>";
+      // 「海」／「陸」小字：圓內靠邊，沿箭頭軸的垂直方向側移，避開箭頭本身
+      function rimLabel(deg) {
+        var p = pt(deg, r - 20);
+        var rad = deg * Math.PI / 180;
+        return { x: p.x + Math.cos(rad) * 24, y: p.y + Math.sin(rad) * 24 };
+      }
+      var seaLP = rimLabel(spot.facing), landLP = rimLabel((spot.facing + 180) % 360);
+      terrainHtml += '<text x="' + seaLP.x.toFixed(1) + '" y="' + (seaLP.y + 4).toFixed(1) + '" text-anchor="middle" font-size="14" font-weight="700" fill="var(--dim)" opacity="0.8">海</text>' +
+        '<text x="' + landLP.x.toFixed(1) + '" y="' + (landLP.y + 4).toFixed(1) + '" text-anchor="middle" font-size="14" font-weight="700" fill="var(--dim)" opacity="0.8">陸</text>';
+      return '<svg viewBox="0 0 480 480" role="img" aria-label="湧浪與風向羅盤：八個方位標示於圓圈外圍，箭頭尖端外側標示方位與度數，淡色扇形為此浪點最佳浪向與最佳風向區間，名稱標於扇形外側，圓內淡色底圖為此浪點的地形示意（海岸線、陸地與海面、堤防、消波塊、礁石區、河口）">' +
         '<circle cx="240" cy="240" r="145" fill="var(--surface)"/>' +
+        terrainHtml +
         (swellArc ? wedge(swellArc.center, swellArc.half, "#1fbfa8") : wedge(spot.facing, 55, "#1fbfa8")) +
         (windArc ? wedge(windArc.center, windArc.half, "#f5b04c") : wedge((spot.facing + 180) % 360, 50, "#f5b04c")) +
         '<circle cx="240" cy="240" r="145" fill="none" stroke="var(--border)" stroke-width="1.5"/><circle cx="240" cy="240" r="3.5" fill="var(--dim)"/>' +
@@ -2564,6 +2662,7 @@ var TIDE_MODELS = {
         '<div class="compass-legend-row"><span class="compass-swatch" style="height:0.625rem;background:#1fbfa8;opacity:0.3;"></span><span class="compass-legend-name">最佳浪向</span><span>' + (spot.bestSwellLabel ? esc(spot.bestSwellLabel) : sectorText(spot.facing, 55)) + "</span></div>" +
         '<div class="compass-legend-row"><span class="compass-swatch" style="height:4px;background:#f5b04c;"></span><span class="compass-legend-name">風</span><span class="font-data" style="font-weight:700;">' + dirLabel(sel.windDirection) + "風" + (sel.windDirection != null ? " " + Math.round(sel.windDirection) + "°" : "") + "・" + (sel.windSpeed != null ? Math.round(sel.windSpeed) : "—") + " km/h" + (rel ? "・" + WIND_REL_LABEL[rel] : "") + "</span></div>" +
         '<div class="compass-legend-row"><span class="compass-swatch" style="height:0.625rem;background:#f5b04c;opacity:0.35;"></span><span class="compass-legend-name">最佳風向</span><span>' + (spot.bestWindLabel ? esc(spot.bestWindLabel) : sectorText((spot.facing + 180) % 360, 50)) + "</span></div>" +
+        '<div class="compass-legend-row"><span class="compass-swatch" style="height:0.625rem;background:#c9a86a;opacity:0.45;"></span><span class="compass-legend-name">地形底圖</span><span>' + deriveTerrainSketch(spot).features.join("・") + "・淡色示意：" + dirLabel(spot.facing) + "側是海、" + dirLabel((spot.facing + 180) % 360) + "側是陸地</span></div>" +
         "</div></div>" +
         '<div class="tile-grid">' +
         tile("waves", sel.time + " 浪高", fmt(sel.waveHeight) + " m", "湧浪 " + fmt(sel.swellHeight) + " m・" + dirLabel(sel.swellDirection) + "・" + fmt(sel.swellPeriod) + " 秒") +
